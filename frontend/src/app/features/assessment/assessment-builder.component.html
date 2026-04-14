@@ -1,0 +1,234 @@
+<mat-card class="assessment-builder-card">
+  <mat-card-header>
+    <mat-card-title>
+      <mat-icon>quiz</mat-icon>
+      Assessment Builder
+    </mat-card-title>
+    <mat-card-subtitle>Generate AI-powered assessments</mat-card-subtitle>
+  </mat-card-header>
+
+  <mat-card-content>
+    <div *ngIf="errorMessage" class="inline-state error">{{ errorMessage }}</div>
+    <div *ngIf="successMessage" class="inline-state success">{{ successMessage }}</div>
+
+    <form [formGroup]="assessmentForm" (ngSubmit)="generateAssessment()">
+      <div class="form-grid">
+        <!-- Assessment Type -->
+        <mat-form-field appearance="outline" class="full-width">
+          <mat-label>Assessment Type</mat-label>
+          <mat-select formControlName="assessment_type">
+            <mat-option *ngFor="let type of assessmentTypes" [value]="type.value">
+              {{ type.label }}
+            </mat-option>
+          </mat-select>
+        </mat-form-field>
+
+        <!-- Bloom's Level -->
+        <mat-form-field appearance="outline">
+          <mat-label>Bloom's Taxonomy Level</mat-label>
+          <mat-select formControlName="bloom_level">
+            <mat-option *ngFor="let level of bloomLevels" [value]="level.value">
+              {{ level.label }}
+            </mat-option>
+          </mat-select>
+          <mat-hint>Cognitive level to assess</mat-hint>
+        </mat-form-field>
+
+        <!-- Difficulty -->
+        <mat-form-field appearance="outline">
+          <mat-label>Difficulty</mat-label>
+          <mat-select formControlName="difficulty">
+            <mat-option *ngFor="let diff of difficulties" [value]="diff">
+              {{ diff | titlecase }}
+            </mat-option>
+          </mat-select>
+        </mat-form-field>
+
+        <!-- Number of Questions -->
+        <mat-form-field appearance="outline" class="full-width">
+          <mat-label>Number of Questions</mat-label>
+          <input matInput type="number" formControlName="count" min="1" max="50">
+          <mat-hint>1-50 questions</mat-hint>
+        </mat-form-field>
+
+        <!-- Options -->
+        <div class="options-section full-width">
+          <mat-checkbox formControlName="include_rubric">
+            Include Assessment Rubric
+          </mat-checkbox>
+          <mat-checkbox formControlName="balanced">
+            Balanced Question Distribution
+          </mat-checkbox>
+        </div>
+      </div>
+
+      <div class="action-buttons">
+        <button 
+          mat-raised-button 
+          color="primary" 
+          type="submit"
+          [disabled]="assessmentForm.invalid || isGenerating">
+          <mat-icon>psychology</mat-icon>
+          Generate Assessment
+        </button>
+
+        <button 
+          mat-stroked-button 
+          type="button"
+          *ngIf="generatedAssessment"
+          (click)="regenerateAssessment()"
+          [disabled]="isGenerating">
+          <mat-icon>refresh</mat-icon>
+          Regenerate
+        </button>
+
+        <button 
+          mat-stroked-button 
+          type="button"
+          *ngIf="generatedAssessment"
+          (click)="downloadAssessment()">
+          <mat-icon>download</mat-icon>
+          Export JSON
+        </button>
+      </div>
+    </form>
+
+    <!-- Loading -->
+    <div *ngIf="isGenerating" class="loading-container">
+      <mat-spinner diameter="50"></mat-spinner>
+      <p>Generating assessment questions...</p>
+    </div>
+
+    <div *ngIf="isGeneratingRubric" class="loading-container compact">
+      <mat-spinner diameter="36"></mat-spinner>
+      <p>Generating rubric...</p>
+    </div>
+
+    <div *ngIf="isGeneratingFeedback" class="loading-container compact">
+      <mat-spinner diameter="36"></mat-spinner>
+      <p>Generating learner feedback...</p>
+    </div>
+
+    <!-- Preview -->
+    <mat-card *ngIf="generatedAssessment && !isGenerating" class="preview-card">
+      <mat-card-header>
+        <mat-card-title>Generated Assessment</mat-card-title>
+        <mat-card-subtitle>
+          {{ generatedAssessment.title }}
+        </mat-card-subtitle>
+      </mat-card-header>
+      
+      <mat-card-content>
+        <div class="assessment-info">
+          <mat-chip-set>
+            <mat-chip>Type: {{ generatedAssessment.assessment_type || 'quiz' }}</mat-chip>
+            <mat-chip>Passing Score: {{ generatedAssessment.passing_score }}%</mat-chip>
+            <mat-chip>Time: {{ generatedAssessment.time_limit_minutes }} min</mat-chip>
+          </mat-chip-set>
+        </div>
+
+        <div class="questions-preview">
+          <pre>{{ generatedAssessment.questions_data || (generatedAssessment.questions | json) }}</pre>
+        </div>
+      </mat-card-content>
+    </mat-card>
+
+    <mat-card *ngIf="generatedAssessment" class="preview-card">
+      <mat-card-header>
+        <mat-card-title>Rubric Generator</mat-card-title>
+      </mat-card-header>
+      <mat-card-content>
+        <div class="form-grid">
+          <mat-form-field appearance="outline" class="full-width">
+            <mat-label>Assignment Description</mat-label>
+            <textarea matInput rows="2" [(ngModel)]="rubricDraft.assignment_description" name="assignment_description"></textarea>
+          </mat-form-field>
+
+          <mat-form-field appearance="outline" class="full-width">
+            <mat-label>Objectives (comma separated)</mat-label>
+            <input matInput [(ngModel)]="rubricDraft.objectives" name="rubric_objectives">
+          </mat-form-field>
+
+          <mat-form-field appearance="outline">
+            <mat-label>Total Points</mat-label>
+            <input matInput type="number" min="1" [(ngModel)]="rubricDraft.total_points" name="rubric_total_points">
+          </mat-form-field>
+
+          <mat-form-field appearance="outline">
+            <mat-label>Rubric Type</mat-label>
+            <mat-select [(ngModel)]="rubricDraft.rubric_type" name="rubric_type">
+              <mat-option value="analytic">Analytic</mat-option>
+              <mat-option value="holistic">Holistic</mat-option>
+            </mat-select>
+          </mat-form-field>
+        </div>
+
+        <button mat-stroked-button type="button" (click)="generateRubric()" [disabled]="isGeneratingRubric">
+          <mat-icon>fact_check</mat-icon>
+          Generate Rubric
+        </button>
+      </mat-card-content>
+    </mat-card>
+
+    <mat-card *ngIf="generatedRubric" class="preview-card">
+      <mat-card-header>
+        <mat-card-title>Generated Rubric</mat-card-title>
+      </mat-card-header>
+      <mat-card-content>
+        <pre>{{ generatedRubric.rubric || (generatedRubric | json) }}</pre>
+      </mat-card-content>
+    </mat-card>
+
+    <mat-card *ngIf="generatedAssessment" class="preview-card">
+      <mat-card-header>
+        <mat-card-title>Feedback Generator</mat-card-title>
+      </mat-card-header>
+      <mat-card-content>
+        <div class="form-grid">
+          <mat-form-field appearance="outline">
+            <mat-label>Learner ID</mat-label>
+            <input matInput type="number" [(ngModel)]="feedbackDraft.learner_id" name="feedback_learner_id">
+          </mat-form-field>
+
+          <mat-form-field appearance="outline">
+            <mat-label>Question Type</mat-label>
+            <mat-select [(ngModel)]="feedbackDraft.question_type" name="feedback_question_type">
+              <mat-option value="short_answer">Short Answer</mat-option>
+              <mat-option value="multiple_choice">Multiple Choice</mat-option>
+              <mat-option value="scenario">Scenario</mat-option>
+            </mat-select>
+          </mat-form-field>
+
+          <mat-form-field appearance="outline" class="full-width">
+            <mat-label>Question</mat-label>
+            <textarea matInput rows="2" [(ngModel)]="feedbackDraft.question" name="feedback_question"></textarea>
+          </mat-form-field>
+
+          <mat-form-field appearance="outline" class="full-width">
+            <mat-label>Learner Response</mat-label>
+            <textarea matInput rows="2" [(ngModel)]="feedbackDraft.learner_response" name="feedback_response"></textarea>
+          </mat-form-field>
+
+          <mat-form-field appearance="outline" class="full-width">
+            <mat-label>Correct Answer</mat-label>
+            <textarea matInput rows="2" [(ngModel)]="feedbackDraft.correct_answer" name="feedback_answer"></textarea>
+          </mat-form-field>
+        </div>
+
+        <button mat-stroked-button type="button" (click)="generateFeedback()" [disabled]="isGeneratingFeedback">
+          <mat-icon>school</mat-icon>
+          Generate Feedback
+        </button>
+      </mat-card-content>
+    </mat-card>
+
+    <mat-card *ngIf="generatedFeedback" class="preview-card">
+      <mat-card-header>
+        <mat-card-title>Generated Feedback</mat-card-title>
+      </mat-card-header>
+      <mat-card-content>
+        <pre>{{ generatedFeedback.feedback || (generatedFeedback | json) }}</pre>
+      </mat-card-content>
+    </mat-card>
+  </mat-card-content>
+</mat-card>

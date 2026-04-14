@@ -1,0 +1,171 @@
+<div class="wizard-container">
+  <h1>Create New Course</h1>
+  <p class="subtitle">Design the course, generate a structure, and publish in a guided flow.</p>
+
+  <div *ngIf="errorMessage" class="inline-state error">{{ errorMessage }}</div>
+  <div *ngIf="successMessage" class="inline-state success">{{ successMessage }}</div>
+
+  <mat-stepper linear #stepper>
+    <!-- Step 1: Course Details -->
+    <mat-step [stepControl]="courseForm">
+      <form [formGroup]="courseForm">
+        <ng-template matStepLabel>Course Information</ng-template>
+        
+        <mat-card>
+          <mat-card-header>
+            <mat-card-title>Basic Details</mat-card-title>
+            <mat-card-subtitle>Define core course metadata before generating structure.</mat-card-subtitle>
+          </mat-card-header>
+          
+          <mat-card-content>
+            <mat-form-field appearance="outline" class="full-width">
+              <mat-label>Course Title</mat-label>
+              <input matInput formControlName="title" placeholder="e.g., Introduction to Python Programming">
+              <mat-hint align="start">Use a specific and outcome-oriented title.</mat-hint>
+              <mat-error *ngIf="courseForm.get('title')?.hasError('required')">Course title is required.</mat-error>
+            </mat-form-field>
+
+            <mat-form-field appearance="outline" class="full-width">
+              <mat-label>Description</mat-label>
+              <textarea matInput formControlName="description" rows="4"
+                placeholder="Describe what learners will achieve in this course..."></textarea>
+              <mat-hint align="start">Highlight audience, scope, and expected outcomes.</mat-hint>
+              <mat-error *ngIf="courseForm.get('description')?.hasError('required')">Description is required.</mat-error>
+            </mat-form-field>
+
+            <div class="form-row">
+              <mat-form-field appearance="outline">
+                <mat-label>Difficulty Level</mat-label>
+                <mat-select formControlName="difficulty_level">
+                  <mat-option *ngFor="let level of difficultyLevels" [value]="level">
+                    {{ level | titlecase }}
+                  </mat-option>
+                </mat-select>
+              </mat-form-field>
+
+              <mat-form-field appearance="outline">
+                <mat-label>Estimated Duration (hours)</mat-label>
+                <input matInput type="number" formControlName="estimated_duration_hours" min="1">
+                <mat-hint align="start">Set a realistic total effort estimate.</mat-hint>
+                <mat-error *ngIf="courseForm.get('estimated_duration_hours')?.hasError('min')">Duration must be at least 1 hour.</mat-error>
+              </mat-form-field>
+            </div>
+          </mat-card-content>
+          
+          <mat-card-actions>
+            <button mat-raised-button color="primary" (click)="createCourse()" [disabled]="courseForm.invalid || isGenerating">
+              Create Course
+            </button>
+            <mat-spinner *ngIf="isGenerating" diameter="30"></mat-spinner>
+          </mat-card-actions>
+        </mat-card>
+
+        <div class="stepper-buttons">
+          <button mat-button matStepperNext [disabled]="!createdCourse">Next</button>
+        </div>
+      </form>
+    </mat-step>
+
+    <!-- Step 2: Generate Course Outline -->
+    <mat-step [stepControl]="modulesForm">
+      <form [formGroup]="modulesForm">
+        <ng-template matStepLabel>Course Structure</ng-template>
+        
+        <mat-card>
+          <mat-card-header>
+            <mat-card-title>Generate Course Outline</mat-card-title>
+            <mat-card-subtitle>Create module-level structure using AI.</mat-card-subtitle>
+          </mat-card-header>
+          
+          <mat-card-content>
+            <mat-form-field appearance="outline">
+              <mat-label>Number of Modules</mat-label>
+              <input matInput type="number" formControlName="num_modules" min="1" max="20">
+              <mat-hint>Recommended: 5-10 modules</mat-hint>
+            </mat-form-field>
+
+            <div *ngIf="generatedOutline" class="generated-outline">
+              <h3>Generated Outline</h3>
+              <pre>{{ generatedOutline.outline }}</pre>
+              <p class="model-info">Generated using: {{ generatedOutline.model_used }}</p>
+            </div>
+          </mat-card-content>
+          
+          <mat-card-actions>
+            <button mat-raised-button color="primary" (click)="generateOutline()" [disabled]="!createdCourse || isGenerating">
+              Generate Outline with AI
+            </button>
+            <mat-spinner *ngIf="isGenerating" diameter="30"></mat-spinner>
+          </mat-card-actions>
+        </mat-card>
+
+        <div class="stepper-buttons">
+          <button mat-button matStepperPrevious>Back</button>
+          <button mat-button matStepperNext [disabled]="!generatedOutline">Next</button>
+        </div>
+      </form>
+    </mat-step>
+
+    <!-- Step 3: Create Modules -->
+    <mat-step>
+      <ng-template matStepLabel>Create Modules</ng-template>
+      
+      <mat-card>
+        <mat-card-header>
+          <mat-card-title>Module Creation</mat-card-title>
+          <mat-card-subtitle>Convert generated outline into actionable modules.</mat-card-subtitle>
+        </mat-card-header>
+        
+        <mat-card-content>
+          <p>Based on the generated outline, modules will be created automatically.</p>
+          <p>You can edit module details after creation.</p>
+          <p *ngIf="createdModulesCount > 0" class="success-note">{{ createdModulesCount }} modules created successfully.</p>
+        </mat-card-content>
+        
+        <mat-card-actions>
+          <button mat-raised-button color="primary" (click)="createModules()" [disabled]="isGenerating">
+            Create Modules
+          </button>
+          <mat-spinner *ngIf="isGenerating" diameter="30"></mat-spinner>
+        </mat-card-actions>
+      </mat-card>
+
+      <div class="stepper-buttons">
+        <button mat-button matStepperPrevious>Back</button>
+        <button mat-button matStepperNext>Next</button>
+      </div>
+    </mat-step>
+
+    <!-- Step 4: Complete -->
+    <mat-step>
+      <ng-template matStepLabel>Complete</ng-template>
+      
+      <mat-card class="completion-card">
+        <mat-card-header>
+          <span class="material-symbols-outlined success-icon">check_circle</span>
+          <mat-card-title>Course Created Successfully!</mat-card-title>
+        </mat-card-header>
+        
+        <mat-card-content>
+          <p>Your course "<strong>{{ createdCourse?.title }}</strong>" has been created.</p>
+          <p>Next steps:</p>
+          <ul>
+            <li>Generate lessons for each learning unit</li>
+            <li>Create assessments</li>
+            <li>Export to LMS</li>
+          </ul>
+        </mat-card-content>
+        
+        <mat-card-actions>
+          <button mat-raised-button color="primary" (click)="finishCourse()">
+            Go to Course
+          </button>
+        </mat-card-actions>
+      </mat-card>
+
+      <div class="stepper-buttons">
+        <button mat-button matStepperPrevious>Back</button>
+      </div>
+    </mat-step>
+  </mat-stepper>
+</div>

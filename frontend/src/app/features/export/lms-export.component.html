@@ -1,0 +1,181 @@
+<mat-card class="lms-export-card">
+  <mat-card-header>
+    <mat-card-title>
+      <mat-icon>cloud_upload</mat-icon>
+      LMS Export
+    </mat-card-title>
+    <mat-card-subtitle>Export course to LMS-compatible format (Markdown + inline JSX)</mat-card-subtitle>
+  </mat-card-header>
+
+  <mat-card-content>
+    <div *ngIf="errorMessage" class="inline-state error">{{ errorMessage }}</div>
+    <div *ngIf="successMessage" class="inline-state success">{{ successMessage }}</div>
+
+    <!-- Export Options -->
+    <div class="export-options">
+      <h3>Export Options</h3>
+      
+      <div class="options-list">
+        <mat-checkbox [(ngModel)]="exportOptions.include_assessments">
+          Include Assessments
+        </mat-checkbox>
+        
+        <mat-checkbox [(ngModel)]="exportOptions.validate_jsx">
+          Validate JSX Compliance (no const/let/var)
+        </mat-checkbox>
+        
+        <mat-checkbox [(ngModel)]="exportOptions.create_zip">
+          Package as ZIP file
+        </mat-checkbox>
+      </div>
+    </div>
+
+    <!-- Export Button -->
+    <div class="action-section">
+      <button 
+        mat-raised-button 
+        color="primary" 
+        (click)="exportCourse()"
+        [disabled]="isExporting || !courseId">
+        <mat-icon>publish</mat-icon>
+        Export Course
+      </button>
+    </div>
+
+    <!-- Loading -->
+    <div *ngIf="isExporting" class="loading-container">
+      <mat-spinner diameter="50"></mat-spinner>
+      <p>Exporting course and validating JSX...</p>
+    </div>
+
+    <!-- Export Result -->
+    <mat-card *ngIf="exportResult && !isExporting" class="result-card">
+      <mat-card-header>
+        <mat-card-title>Export Complete</mat-card-title>
+      </mat-card-header>
+      
+      <mat-card-content>
+        <div class="result-summary">
+          <mat-chip-set>
+            <mat-chip [color]="exportResult.success ? 'primary' : 'warn'">
+              {{ exportResult.success ? '✓ Success' : '✗ Failed' }}
+            </mat-chip>
+            <mat-chip *ngIf="getExportedFileCount()">
+              {{ getExportedFileCount() }} files
+            </mat-chip>
+            <mat-chip *ngIf="exportResult.output_directory">
+              {{ exportResult.output_directory }}
+            </mat-chip>
+          </mat-chip-set>
+        </div>
+
+        <!-- Validation Results -->
+        <div *ngIf="validationResult" class="validation-section">
+          <h4>JSX Validation Results</h4>
+          
+          <div class="validation-summary" 
+               [class.valid]="validationResult.all_valid"
+               [class.invalid]="!validationResult.all_valid">
+            <mat-icon>{{ validationResult.all_valid ? 'check_circle' : 'error' }}</mat-icon>
+            <span>{{ getValidationSummary() }}</span>
+          </div>
+
+          <div *ngIf="validationResult.total_errors > 0" class="errors-list">
+            <h5>Errors Found:</h5>
+            <div class="error-details">
+              <p class="warning-text">
+                ⚠️ JSX validation failed. Files contain forbidden patterns (const/let/var declarations).
+                Review and fix before importing to LMS.
+              </p>
+            </div>
+          </div>
+
+          <button 
+            mat-stroked-button 
+            (click)="downloadValidationReport()"
+            *ngIf="validationResult && exportResult.validation_report">
+            <mat-icon>description</mat-icon>
+            Download Validation Report
+          </button>
+        </div>
+
+        <!-- Download Buttons -->
+        <div class="download-section">
+          <button 
+            mat-raised-button 
+            color="accent"
+            (click)="downloadExport()"
+            *ngIf="exportResult.output_directory">
+            <mat-icon>download</mat-icon>
+            Show Export Location
+          </button>
+
+          <button
+            mat-raised-button
+            color="primary"
+            (click)="downloadZipPackage()"
+            *ngIf="exportResult.zip_path">
+            <mat-icon>archive</mat-icon>
+            Download ZIP Package
+          </button>
+        </div>
+
+        <!-- File List -->
+        <div *ngIf="exportResult.files" class="files-list">
+          <h4>Exported Files:</h4>
+          <ul *ngIf="exportedFiles.length > 0; else basicExportList">
+            <li *ngFor="let file of exportedFiles">
+              <span>{{ file.filename }}</span>
+              <span *ngIf="file.size_kb">({{ file.size_kb }} KB)</span>
+              <button mat-button color="primary" (click)="downloadFile(file.filename)">
+                Download
+              </button>
+            </li>
+          </ul>
+          <ng-template #basicExportList>
+            <ul>
+              <li *ngFor="let file of exportResult.files">{{ file }}</li>
+            </ul>
+          </ng-template>
+        </div>
+      </mat-card-content>
+    </mat-card>
+
+    <!-- JSX Format Guide -->
+    <mat-card class="info-card">
+      <mat-card-header>
+        <mat-card-title>JSX Format Requirements</mat-card-title>
+      </mat-card-header>
+      <mat-card-content>
+        <div class="format-requirements">
+          <div class="requirement">
+            <mat-icon class="valid-icon">check</mat-icon>
+            <div>
+              <strong>Inline JSX Only</strong>
+              <p>All values must be hardcoded directly in JSX</p>
+              <code>&lt;Component value={{'{42}'}} /&gt;</code>
+            </div>
+          </div>
+
+          <div class="requirement">
+            <mat-icon class="invalid-icon">close</mat-icon>
+            <div>
+              <strong>No Variable Declarations</strong>
+              <p>Forbidden: const, let, var declarations</p>
+              <code class="forbidden">const myValue = 42; // ❌</code>
+            </div>
+          </div>
+
+          <div class="requirement">
+            <mat-icon class="valid-icon">check</mat-icon>
+            <div>
+              <strong>Use className</strong>
+              <p>Use 'className' instead of 'class'</p>
+              <code>&lt;div className="my-class"&gt;</code>
+            </div>
+          </div>
+        </div>
+      </mat-card-content>
+    </mat-card>
+  </mat-card-content>
+</mat-card>
